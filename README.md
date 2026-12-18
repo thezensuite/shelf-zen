@@ -3,7 +3,7 @@
 <p align="center">Collect files from different folders and drag them out together.</p>
 <p align="center">macOS 14+ · Apple silicon · English · GPL-3.0-only</p>
 
-<!-- zen-downloads -->
+[Download ShelfZen 0.1.0](https://github.com/thezensuite/shelf-zen/releases/download/v0.1.0/ShelfZen-0.1.0-arm64.dmg) · [SHA-256 checksum](https://github.com/thezensuite/shelf-zen/releases/download/v0.1.0/ShelfZen-0.1.0-arm64.dmg.sha256)
 
 ## Use
 
