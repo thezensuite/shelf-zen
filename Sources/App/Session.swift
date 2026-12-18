@@ -138,7 +138,9 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
             ?? pointerScreen ?? NSScreen.main else { return }
         let visible = screen.visibleFrame
         let small = presentation == .compact
-        if compact != small || count != lastCount || lastNames != model.names || area != visible {
+        // The last transfer can hide the panel before the empty host is measured.
+        if !panel.isVisible || compact != small || count != lastCount
+            || lastNames != model.names || area != visible {
             let host = DropHost(rootView: PrimaryPanel(model: model, compact: small,
                                                        settings: { [weak self] in self?.settings() }))
             panel.contentView = host

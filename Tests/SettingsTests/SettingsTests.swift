@@ -48,12 +48,15 @@ final class SettingsTests: XCTestCase {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("References")
         let model = Model()
+        // Small SF Symbols and labels round to different widths on the built-in Retina display.
+        let retina15 = ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 15
+            && NSScreen.screens.first?.backingScaleFactor == 2
         for name in ["empty", "expanded", "compact"] {
             if name == "expanded" {
                 model.shelf.collect(["Sketch.png", "Plan.pdf"].map { URL(fileURLWithPath: "/Fixture/" + $0) })
             }
             try ZenSnapshot.verify(PrimaryPanel(model: model, compact: name == "compact", settings: {}),
-                                   name: name, directory: dir,
+                                   name: retina15 ? name + "-2x" : name, directory: dir,
                                    record: ProcessInfo.processInfo.environment["ZEN_RECORD_SNAPSHOTS"] == "1")
         }
     }
