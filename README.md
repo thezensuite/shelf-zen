@@ -3,7 +3,13 @@
 <p align="center">Collect files from different folders and drag them out together.</p>
 <p align="center">macOS 14+ · Apple silicon · English · GPL-3.0-only</p>
 
+[Download ShelfZen](https://github.com/thezensuite/shelf-zen/releases/latest)
+
+<details><summary>Initial release archive</summary>
+
 [Download ShelfZen 0.1.0](https://github.com/thezensuite/shelf-zen/releases/download/v0.1.0/ShelfZen-0.1.0-arm64.dmg) · [SHA-256 checksum](https://github.com/thezensuite/shelf-zen/releases/download/v0.1.0/ShelfZen-0.1.0-arm64.dmg.sha256)
+
+</details>
 
 ## Use
 
@@ -21,6 +27,7 @@ Use Xcode 15.4 or later. Run from the repository root.
 swift test
 swift test -c release
 python3 -B Tests/test_release.py
+python3 -B Tests/test_delivery.py
 ./build.sh
 ```
 
@@ -36,11 +43,7 @@ Keep [ZenApp.json](ZenApp.json), `Info.plist` and the task tabs aligned. Follow 
 
 ## Release on Apple silicon
 
-Use the product signing Mac. Keep the Sparkle private key in Keychain under the bundle ID. Confirm the pinned public key matches before signing. Set `SIGN_IDENTITY` to the Developer ID Application identity and `NOTARY_PROFILE` to your local notarytool profile name.
-
-1. Commit on a clean feature branch containing the latest remote main. Run `./release.py minor` for a local Sparkle rehearsal or add `--notarize` to test Apple notarization.
-2. With publication approved, run `./release.py minor --publish --notes /path/to/notes.md`. Use English notes with source and build links. Choose a patch or major bump instead when appropriate.
-3. After the script pushes the version commit, run `gh workflow run build.yml --ref "$(git branch --show-current)"` if no pull request is open. The script waits for matching CI, checks the draft, fast-forwards main and verifies the published assets. To continue an interrupted publication with the same signed candidate use `./release.py --publish --resume DIR`.
+See [manual release checks and publication](ci/README.md). A merge never publishes a release.
 
 ## Standalone app and library
 
