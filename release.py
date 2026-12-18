@@ -366,6 +366,7 @@ def main():
     parser.add_argument("--notes", type=Path, help="English Markdown release notes")
     parser.add_argument("--resume", type=Path, help="Retry an interrupted publication from its output folder")
     args = parser.parse_args()
+    require(not args.publish, "Use the manual release workflow. See ci/README.md.")
     if args.resume:
         require(args.publish and not args.version and not args.notes, "Use --publish --resume DIR")
         out = args.resume.resolve()
