@@ -28,7 +28,7 @@ The ad hoc signed app and disk image are in `dist/`. This build has no Apple not
 
 ## macOS compatibility
 
-No Accessibility grant is required. Automatic presentation checks the drag pasteboard for file URLs during a mouse gesture. The panel follows the pointer display during collection and uses its visible frame. See the device guide for focus, Spaces and Dock checks. macOS 15 has reviewed visual references. Other majors require ZEN_SNAPSHOT_OUTPUT pointing to a writable directory for render-only tests until their own references are reviewed.
+No Accessibility grant is required. Automatic presentation checks the drag pasteboard for file URLs during a mouse gesture. The panel follows the pointer display during collection and uses its visible frame. See the device guide for focus, Spaces and Dock checks. macOS 15, 26 and 27 have reviewed visual references. Other majors require ZEN_SNAPSHOT_OUTPUT pointing to a writable directory for render-only tests until their own references are reviewed.
 
 ## Development
 
