@@ -1,0 +1,12 @@
+{
+  "product": "ShelfZen",
+  "module": "ShelfZenModule",
+  "repository": "thezensuite/shelf-zen",
+  "bundleID": "com.thezensuite.ShelfZen",
+  "primaryTab": "Shelf",
+  "secondaryTab": null,
+  "symbol": "shelf-files",
+  "minimumSystem": "14.0",
+  "capabilities": ["login"],
+  "shortcut": null
+}
