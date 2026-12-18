@@ -1,13 +1,13 @@
 <p align="center"><img src="Resources/AppIcon.png" width="108" alt="ShelfZen icon"></p>
 <h1 align="center">ShelfZen</h1>
 <p align="center">Collect files from different folders and drag them out together.</p>
-<p align="center">macOS 14+ · English · GPL-3.0-only</p>
+<p align="center">macOS 14+ · Apple silicon · English · GPL-3.0-only</p>
 
 <!-- zen-downloads -->
 
 ## Use
 
-Drag files in Finder. Drop them on the shelf above the bottom edge of the screen. Repeat from other folders. Move away and hover over the count to expand it. Scroll sideways for more files. Hover over a file to reveal the eye for preview and × to remove its reference. Long names with a shared prefix show their distinct endings. Hover for the full path.
+Drag files in Finder. Drop them on the shelf above the bottom edge of the screen. Repeat from other folders. Move away and hover over the count to expand it. Scroll sideways for more files. Hover over a file to reveal the eye for preview and × to remove its reference. Long names with a shared prefix show their distinct endings. Hover for the full path. Local photos and videos use Quick Look thumbnails when available. Other items use file icons.
 
 Drag a file icon or **Drag all** to a copy-compatible destination. Only a successful copy reported by macOS clears the dragged selection. This does not confirm that an asynchronous import finished. Canceled and refused drops keep the selection. The shelf holds paths in memory until quit. Moving a source elsewhere can invalidate its reference. File promises and plain text are unsupported.
 
@@ -36,12 +36,11 @@ Keep [ZenApp.json](ZenApp.json), `Info.plist` and the task tabs aligned. Follow 
 
 ## Release on Apple silicon
 
-1. Review `Resources/Icon.json`, regenerate assets with `swift .build/checkouts/zen-kit/Sources/ZenIcons/main.swift Resources` and set a unique symbol name in `ZenApp.json`.
-2. Verify your repository, origin and bundle ID. Run `swift build`. The SwiftPM artifact contains `bin/generate_keys`. Run it once with `--account com.thezensuite.ShelfZen` on the signing Mac. Keep the private key in Keychain. Put only the public value in `SUPublicEDKey` and add `updates` to the capabilities. Set `SUEnableAutomaticChecks` and `SUAutomaticallyUpdate` to true when desired. Keep the feed verification flags enabled.
-3. Commit on a feature branch containing the latest remote main. Keep the download marker above until the first release. Rehearse locally with `./release.py minor`. The first minor release advances 0.0.0 to 0.1.0.
-4. When approved, run `./release.py minor --publish --notes /path/to/notes.md` with English notes. The script verifies the signed candidate, waits for CI, checks the draft, advances main, publishes and verifies public assets. Use `./release.py --publish --resume DIR` to retry a prepared candidate.
+Use the product signing Mac. Keep the Sparkle private key in Keychain under the bundle ID. Confirm the pinned public key matches before signing. Set `SIGN_IDENTITY` to the Developer ID Application identity and `NOTARY_PROFILE` to your local notarytool profile name.
 
-Publication requires a clean checkout, GitHub CLI access, a matching signing key and an Apple silicon Mac. Sparkle signatures and Apple notarization are separate.
+1. Commit on a clean feature branch containing the latest remote main. Run `./release.py minor` for a local Sparkle rehearsal or add `--notarize` to test Apple notarization.
+2. With publication approved, run `./release.py minor --publish --notes /path/to/notes.md`. Use English notes with source and build links. Choose a patch or major bump instead when appropriate.
+3. After the script pushes the version commit, run `gh workflow run build.yml --ref "$(git branch --show-current)"` if no pull request is open. The script waits for matching CI, checks the draft, fast-forwards main and verifies the published assets. To continue an interrupted publication with the same signed candidate use `./release.py --publish --resume DIR`.
 
 ## Standalone app and library
 
