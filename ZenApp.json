@@ -7,6 +7,6 @@
   "secondaryTab": null,
   "symbol": "shelf-files",
   "minimumSystem": "14.0",
-  "capabilities": ["login"],
+  "capabilities": ["login", "updates"],
   "shortcut": null
 }
