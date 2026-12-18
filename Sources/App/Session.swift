@@ -15,6 +15,10 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     private var timer: Timer?
     private var gate = DragGate(generation: NSPasteboard(name: .drag).changeCount)
     private var manual = false
+    private var trackingMenu = false
+    private var undoUntil = Date.distantPast
+    private var editPoint: CGPoint?
+    private var showingUndo = false
     private var waitForExit = false
     private var compact: Bool?
     private var lastCount = 0
@@ -30,7 +34,12 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     func start() {
         panel.delegate = self
         panel.becomesKeyOnlyIfNeeded = true
+        model.focus = { [weak self] in self?.focusShelf() }
+        model.actions = { [weak self] in self?.showActions() }
+        model.remove = { [weak self] in self?.remove($0) }
+        model.undo = { [weak self] in self?.undoRemoval() }
         model.collapse = { [weak self] in
+            self?.editPoint = nil
             self?.manual = false
             self?.status?.button?.highlight(false)
             self?.waitForExit = true
@@ -48,7 +57,8 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, self.panel.isKeyWindow else { return event }
-            if event.keyCode == 53 { self.dismiss(); return nil }
+            guard !self.trackingMenu, !self.model.exporting else { return event }
+            if self.handleKey(event) { return nil }
             if ZenStatusMenu.isSettingsShortcut(event) { self.settings(); return nil }
             return event
         }
@@ -58,6 +68,87 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
             // the delegate's async shutdown can drain on the main actor.
             perform(#selector(smokeTest), with: nil, afterDelay: 0)
         }
+    }
+
+    private func focusShelf() {
+        waitForExit = false
+        panel.makeKey()
+    }
+
+    private func handleKey(_ event: NSEvent) -> Bool {
+        if event.keyCode == 53 {
+            if model.preview != nil { model.preview = nil }
+            else if !model.shelf.selected.isEmpty { model.shelf.deselect() }
+            else { dismiss() }
+            return true
+        }
+        guard model.preview == nil else { return false }
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if flags == .command {
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "a": selectFiles()
+            case "z": undoRemoval()
+            default: return false
+            }
+        } else if flags.isEmpty {
+            switch event.keyCode {
+            case 49: previewFile()
+            case 51, 117: removeSelected()
+            default: return false
+            }
+        } else { return false }
+        return true
+    }
+
+    private func remove(_ urls: [URL]) {
+        guard !urls.isEmpty, !model.exporting else { return }
+        focusShelf()
+        model.shelf.remove(urls)
+        undoUntil = Date().addingTimeInterval(6)
+        editPoint = NSEvent.mouseLocation
+        if model.shelf.files.isEmpty { manual = false }
+    }
+
+    @objc private func undoRemoval() {
+        guard !model.exporting, model.shelf.canUndo else { return }
+        undoUntil = Date().addingTimeInterval(6)
+        editPoint = NSEvent.mouseLocation
+        model.shelf.undo()
+        if panel.isVisible { focusShelf() }
+        else { present() }
+    }
+
+    @objc private func selectFiles() { model.shelf.selectAll() }
+    @objc private func removeSelected() { remove(model.shelf.selectedFiles) }
+    @objc private func clearShelf() { remove(model.shelf.files) }
+    @objc private func previewFile() { model.preview = model.shelf.batch.first }
+
+    private func appendActions(to menu: NSMenu, expanded: Bool) {
+        func add(_ title: String, _ action: Selector, _ enabled: Bool) {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.isEnabled = enabled
+        }
+        menu.autoenablesItems = false
+        if expanded {
+            add("Quick Look", #selector(previewFile), !model.shelf.files.isEmpty)
+            add("Select All", #selector(selectFiles), !model.shelf.files.isEmpty)
+            add("Remove Selected", #selector(removeSelected), !model.shelf.selected.isEmpty)
+            menu.addItem(.separator())
+        }
+        add("Clear Shelf", #selector(clearShelf), !model.shelf.files.isEmpty)
+        add("Undo Removal", #selector(undoRemoval), model.shelf.canUndo)
+        ZenStatusMenu.append(to: menu, product: product, target: self, settings: #selector(settings), includeQuit: context.standalone)
+    }
+
+    private func showActions() {
+        guard !model.exporting else { return }
+        focusShelf()
+        let menu = NSMenu()
+        appendActions(to: menu, expanded: true)
+        trackingMenu = true
+        defer { trackingMenu = false }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
     @objc private func smokeTest() {
@@ -95,7 +186,9 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
             dismiss()
             let menu = NSMenu()
             menu.addItem(withTitle: "Show Shelf", action: #selector(present), keyEquivalent: "").target = self
-            ZenStatusMenu.append(to: menu, product: product, target: self, settings: #selector(settings))
+            appendActions(to: menu, expanded: false)
+            trackingMenu = true
+            defer { trackingMenu = false }
             ZenStatusMenu.present(menu, on: status)
         } else if manual {
             dismiss()
@@ -117,13 +210,20 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         let board = NSPasteboard(name: .drag)
         let incoming = gate.accepts(down: down, generation: board.changeCount,
                                     file: board.types?.contains(.fileURL) == true)
-        guard !model.exporting, model.preview == nil else { return }
+        guard !trackingMenu, !model.exporting, model.preview == nil else { return }
         let point = NSEvent.mouseLocation
         let inside = panel.isVisible && panel.frame.contains(point)
         if !inside && panel.isVisible { waitForExit = false }
         let count = model.shelf.files.count
         if count == 0 && lastCount > 0 { manual = false }
-        let presentation = Presentation.resolve(empty: count == 0, manual: manual, incoming: incoming,
+        // Shrinking the panel can leave a stationary pointer outside it.
+        // Keep keyboard undo available until the pointer moves or the notice expires.
+        if incoming || point != editPoint || !panel.isKeyWindow { editPoint = nil }
+        if incoming || (count > 0 && editPoint == nil) { undoUntil = .distantPast }
+        let editing = Date() < undoUntil
+        let offerUndo = count == 0 && editing
+        if model.offeringUndo != offerUndo { model.offeringUndo = offerUndo }
+        let presentation = Presentation.resolve(empty: count == 0, manual: manual || editing, incoming: incoming,
                                                 inside: inside, waitForExit: waitForExit)
         if presentation == .hidden {
             if panel.isVisible { dismiss() }
@@ -132,20 +232,21 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         }
         // Keep the drag source under the pointer until AppKit starts its session.
         if down && !incoming && !manual { return }
-        if !incoming && panel.isKeyWindow && !manual { panel.resignKey() }
+        if !incoming && panel.isKeyWindow && !manual && !inside && !editing { panel.resignKey() }
         let pointerScreen = NSScreen.screens.first { $0.frame.contains(point) }
         guard let screen = (incoming || !panel.isVisible ? pointerScreen : panel.screen)
             ?? pointerScreen ?? NSScreen.main else { return }
         let visible = screen.visibleFrame
         let small = presentation == .compact
         // The last transfer can hide the panel before the empty host is measured.
-        if !panel.isVisible || compact != small || count != lastCount
+        if !panel.isVisible || showingUndo != offerUndo || compact != small || count != lastCount
             || lastNames != model.names || area != visible {
             let host = DropHost(rootView: PrimaryPanel(model: model, compact: small,
                                                        settings: { [weak self] in self?.settings() }))
             panel.contentView = host
             host.registerForDraggedTypes([.fileURL])
             panel.setFrame(Placement.panel(host.fittingSize, area: visible), display: true)
+            showingUndo = offerUndo
             compact = small
             lastCount = count
             lastNames = model.names
@@ -156,6 +257,8 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
 
     private func dismiss() {
         manual = false
+        undoUntil = .distantPast
+        editPoint = nil
         waitForExit = true
         model.preview = nil
         panel.orderOut(nil)
@@ -163,7 +266,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        if manual && model.preview == nil && !model.exporting { dismiss() }
+        if manual && !trackingMenu && model.preview == nil && !model.exporting { dismiss() }
     }
 
     @objc func settings() {

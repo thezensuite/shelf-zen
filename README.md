@@ -9,7 +9,11 @@
 
 Drag files in Finder. Drop them on the shelf above the bottom edge of the screen. Repeat from other folders. Move away and hover over the count to expand it. Scroll sideways for more files. Hover over a file to reveal the eye for preview and × to remove its reference. Long names with a shared prefix show their distinct endings. Hover for the full path. Local photos and videos use Quick Look thumbnails when available. Other items use file icons.
 
-Drag a file icon or **Drag all** to a copy-compatible destination. Only a successful copy reported by macOS clears the dragged selection. This does not confirm that an asynchronous import finished. Canceled and refused drops keep the selection. The shelf holds paths in memory until quit. Moving a source elsewhere can invalidate its reference. File promises and plain text are unsupported.
+Click to select a file. Command-click to toggle individual files or Shift-click to select a range. Drag a selected file or **Drag N** to copy the selection in shelf order. Drag an unselected file to copy just that file. With no selection, **Drag all** copies the entire shelf.
+
+Click **…** or right-click an item for Quick Look, Select All, Remove Selected, Clear Shelf and Undo Removal. With the shelf focused, use Space to preview, ⌘A to select all, Delete to remove the selection, ⌘Z to restore the previous removal and Escape to clear the selection. After clearing, click **Undo** within six seconds or right-click the menu bar icon and choose **Undo Removal**. Up to 20 removals are kept in memory until quit. Undo only restores shelf references and selections. Copies already made at the destination stay there.
+
+Drop files on a copy-compatible destination. Only a successful copy reported by macOS clears the dragged selection. This does not confirm that an asynchronous import finished. Canceled and refused drops keep the selection. The shelf holds paths in memory until quit. Moving a source elsewhere can invalidate its reference. File promises and plain text are unsupported.
 
 Click the menu bar icon to open the shelf manually. Press Escape to dismiss or ⌘, for Settings. Right-click for **Show Shelf**, **Settings…** or **Quit**. **Shelf** controls file names. **System** contains login and update settings.
 

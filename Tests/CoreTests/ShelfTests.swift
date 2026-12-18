@@ -67,3 +67,68 @@ extension ShelfTests {
         XCTAssertEqual(shelf.files, [a, b])
     }
 }
+
+extension ShelfTests {
+    func testRangeAndToggleUseShelfOrder() {
+        let third = URL(fileURLWithPath: "/C/sample.png")
+        var shelf = Shelf()
+        shelf.collect([first, second, third])
+        shelf.select(third)
+        shelf.select(first, toggle: true)
+        XCTAssertEqual(shelf.dragging(first), [first, third])
+        XCTAssertEqual(shelf.dragging(second), [second])
+        XCTAssertEqual(shelf.batch, [first, third])
+        shelf.select(third, extend: true)
+        XCTAssertEqual(shelf.selectedFiles, shelf.files)
+        shelf.select(second, extend: true)
+        XCTAssertEqual(shelf.selectedFiles, [first, second])
+        shelf.select(second, toggle: true)
+        XCTAssertEqual(shelf.selectedFiles, [first])
+        shelf.deselect()
+        XCTAssertEqual(shelf.batch, shelf.files)
+    }
+
+    func testUndoRestoresSelectionOrderAndSubsequentCollections() {
+        let third = URL(fileURLWithPath: "/C/file.txt")
+        var shelf = Shelf()
+        shelf.collect([first, second])
+        shelf.select(second)
+        shelf.remove(shelf.selectedFiles)
+        XCTAssertTrue(shelf.selected.isEmpty)
+        shelf.clear()
+        XCTAssertTrue(shelf.files.isEmpty)
+        shelf.collect([third, first])
+        shelf.undo()
+        XCTAssertEqual(shelf.files, [first, third])
+        shelf.undo()
+        XCTAssertEqual(shelf.files, [first, second, third])
+        XCTAssertEqual(shelf.selectedFiles, [second])
+        XCTAssertFalse(shelf.canUndo)
+    }
+
+    func testCanceledDragAndNoOpsDoNotAddHistory() {
+        var shelf = Shelf()
+        shelf.collect([first, second])
+        shelf.selectAll()
+        shelf.finish(shelf.batch, copied: false)
+        shelf.remove([])
+        XCTAssertFalse(shelf.canUndo)
+        XCTAssertEqual(shelf.selectedFiles, [first, second])
+        shelf.finish(shelf.batch, copied: true)
+        shelf.clear()
+        shelf.undo()
+        XCTAssertEqual(shelf.selectedFiles, [first, second])
+        XCTAssertFalse(shelf.canUndo)
+    }
+
+    func testUndoIsBounded() {
+        var shelf = Shelf()
+        for _ in 0..<22 {
+            shelf.collect([first])
+            shelf.clear()
+        }
+        for _ in 0..<20 { shelf.undo() }
+        XCTAssertFalse(shelf.canUndo)
+        XCTAssertEqual(shelf.files, [first])
+    }
+}

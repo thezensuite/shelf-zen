@@ -11,6 +11,11 @@ final class Model: ObservableObject {
     @Published var names: Bool { didSet { defaults?.set(names, forKey: "names") } }
     @Published var preview: URL?
     var exporting = false
+    var focus: () -> Void = {}
+    var actions: () -> Void = {}
+    var remove: ([URL]) -> Void = { _ in }
+    var undo: () -> Void = {}
+    @Published var offeringUndo = false
     var collapse: () -> Void = {}
     private let defaults: UserDefaults?
 
@@ -31,7 +36,7 @@ struct Preview: NSViewRepresentable {
 struct FileTile: View {
     let url: URL
     let title: String
-    let model: Model
+    @ObservedObject var model: Model
     @State private var hovering = false
     @State private var thumbnail: NSImage?
 
@@ -70,14 +75,27 @@ struct FileTile: View {
         }
         .frame(width: 96, height: model.names ? 66 : 48)
         .background(.primary.opacity(hovering ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(DragHandle(files: [url], model: model))
+        .background(Color.accentColor.opacity(model.shelf.selected.contains(url) ? 0.17 : 0),
+                    in: RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            if model.shelf.selected.contains(url) {
+                RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 1.5)
+                    .overlay(alignment: .topTrailing) {
+                        if !hovering {
+                            Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, Color.accentColor).padding(3)
+                        }
+                    }
+            }
+        }
+        .overlay(DragHandle(file: url, model: model))
         .overlay(alignment: .top) {
             HStack(spacing: 0) {
                 Button { model.preview = url } label: {
                     Image(systemName: "eye").frame(width: 20, height: 32).contentShape(Rectangle())
                 }.help("Preview").accessibilityLabel("Preview " + url.lastPathComponent)
                 Spacer()
-                Button { model.shelf.remove([url]) } label: {
+                Button { model.remove([url]) } label: {
                     Image(systemName: "xmark").frame(width: 20, height: 32).contentShape(Rectangle())
                 }.help("Remove from shelf").accessibilityLabel("Remove " + url.lastPathComponent)
             }
@@ -88,8 +106,10 @@ struct FileTile: View {
         .onHover { hovering = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(url.lastPathComponent)
+        .accessibilityAddTraits(model.shelf.selected.contains(url) ? .isSelected : [])
+        .accessibilityAction { model.focus(); model.shelf.select(url, toggle: true) }
         .accessibilityAction(named: "Preview") { model.preview = url }
-        .accessibilityAction(named: "Remove from shelf") { model.shelf.remove([url]) }
+        .accessibilityAction(named: "Remove from shelf") { model.remove([url]) }
     }
 }
 
@@ -100,7 +120,10 @@ struct PrimaryPanel: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if model.shelf.files.isEmpty {
+            if model.shelf.files.isEmpty && model.offeringUndo {
+                Text("Shelf cleared")
+                Button("Undo", action: model.undo).buttonStyle(.link)
+            } else if model.shelf.files.isEmpty {
                 Image(systemName: "tray.and.arrow.down").font(.title2)
                 Text("Drop files here").font(.headline)
             } else if compact {
@@ -119,14 +142,23 @@ struct PrimaryPanel: View {
                 if model.shelf.files.count > 1 {
                     VStack(spacing: 5) {
                         Image(systemName: "square.stack").font(.system(size: 20))
-                        Text("Drag all").font(.caption.weight(.medium))
+                        Text(model.shelf.selected.isEmpty ? "Drag all" : "Drag \(model.shelf.selected.count)").font(.caption.weight(.medium))
                     }
                     .frame(width: 50, height: 48)
-                    .overlay(DragHandle(files: model.shelf.files, model: model))
-                    .help("Drag all files")
+                    .overlay(DragHandle(model: model))
+                    .help(model.shelf.selected.isEmpty ? "Drag all files" : "Drag selected files")
                 }
             }
-            if !compact { ZenSettingsButton(action: settings) }
+            if !compact {
+                if model.shelf.files.isEmpty {
+                    ZenSettingsButton(action: settings)
+                } else {
+                    Button(action: model.actions) {
+                        Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold))
+                            .frame(width: 24, height: 24).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel("Shelf actions").help("Shelf actions")
+                }
+            }
         }.padding(.horizontal, compact || model.shelf.files.isEmpty ? 14 : 8)
             .padding(.vertical, compact ? 7 : (model.shelf.files.isEmpty ? 10 : 6)).zenPanelStyle()
             .popover(item: $model.previewItem) { item in

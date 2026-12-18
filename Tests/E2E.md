@@ -19,7 +19,7 @@ open "$fixture"
 open dist/ShelfZen.app
 ```
 
-The smoke executable must open the shelf and Settings, close them and exit successfully. For **Smoke**, run S01–S04. For **Full**, also run F01–F06. To run a single ID, start empty and repeat S02 when a pair is required. Empty Out before each copy test using only fixture copies.
+The smoke executable must open the shelf and Settings, close them and exit successfully. For **Smoke**, run S01–S04. For **Full**, also run F01–F09. To run a single ID, start empty and repeat S02 when a pair is required. Empty Out before each copy test using only fixture copies.
 
 | ID | Actions | Expected |
 |---|---|---|
@@ -33,6 +33,10 @@ The smoke executable must open the shelf and Settings, close them and exit succe
 | F04 | Click the status icon, use Escape, reopen and press Command-comma. Toggle Show file names. Inspect both tabs and the pair in light and dark. Right-click the icon. | Escape dismisses. Settings opens on Shelf. Names follow the toggle. Controls are legible. Menu offers Show Shelf, Settings and Quit. |
 | F05 | Collect seven distinct temporary files, scroll to the last and remove it. Quit and relaunch. | All seven are reachable. Six remain after removal. Relaunch starts empty. |
 | F06 | With the pair, move Alpha inside the test folder using Finder. Try preview and drag, then remove the stale item and restore Alpha. | No crash or unintended file change. Beta remains available. |
+
+| F07 | Collect Alpha, Beta and a third fixture. Click Alpha, then Command-click the third item. Cancel a drag of the selected pair, then drag a selected tile into Out. | Drag 2 and two checks appear. Cancellation retains all three and the selection. Only the first and third files reach Out. Beta stays on the shelf. |
+| F08 | Restore via Undo Removal. Click Beta, then Shift-click the third item. Press Delete and ⌘Z. Press ⌘A, Space, then Escape. | The range disappears, then returns in order with the selection intact. Preview opens and closes. The copies in Out do not change. |
+| F09 | Use … → Clear Shelf. Click Undo. Repeat and wait seven seconds, then use the menu bar icon’s secondary menu → Undo Removal. | Both paths restore all three references. Hover alone never captures shortcuts from Finder. No originals or copies change. |
 
 ## Cleanup and evidence
 

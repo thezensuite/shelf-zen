@@ -28,29 +28,42 @@ final class DropHost: NSHostingView<PrimaryPanel> {
 }
 
 struct DragHandle: NSViewRepresentable {
-    let files: [URL]
+    var file: URL? = nil
     let model: Model
     func makeNSView(context: Context) -> Source { Source() }
     func updateNSView(_ view: Source, context: Context) {
-        view.files = files
+        view.file = file
         view.model = model
     }
 
     final class Source: NSView, NSDraggingSource {
         weak var model: Model?
-        var files: [URL] = []
+        var file: URL?
         private var selection: [URL] = []
         private var start: CGPoint?
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) { start = event.locationInWindow }
+        override func mouseUp(with event: NSEvent) {
+            guard start != nil, let file, let model else { return }
+            start = nil
+            model.focus()
+            model.shelf.select(file, toggle: event.modifierFlags.contains(.command),
+                               extend: event.modifierFlags.contains(.shift))
+        }
+        override func rightMouseDown(with event: NSEvent) {
+            guard let model else { return }
+            if let file, !model.shelf.selected.contains(file) { model.shelf.select(file) }
+            model.actions()
+        }
         override func mouseDragged(with event: NSEvent) {
-            guard let origin = start, let model, !files.isEmpty,
+            guard let origin = start, let model,
                   hypot(event.locationInWindow.x - origin.x, event.locationInWindow.y - origin.y) > 3 else { return }
             start = nil
-            selection = files
+            selection = file.map(model.shelf.dragging) ?? model.shelf.batch
+            guard !selection.isEmpty else { return }
             model.exporting = true
             let point = convert(event.locationInWindow, from: nil)
-            let items = files.map { url in
+            let items = selection.map { url in
                 let item = NSDraggingItem(pasteboardWriter: url as NSURL)
                 item.setDraggingFrame(CGRect(x: point.x - 18, y: point.y - 18, width: 36, height: 36),
                                       contents: NSWorkspace.shared.icon(forFile: url.path))

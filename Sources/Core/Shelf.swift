@@ -2,7 +2,60 @@ import Foundation
 
 public struct Shelf: Equatable {
     public private(set) var files: [URL] = []
+    public private(set) var selected = Set<URL>()
+    private var anchor: URL?
+    private struct Snapshot: Equatable {
+        let files: [URL]
+        let selected: Set<URL>
+        let anchor: URL?
+    }
+    private var history: [Snapshot] = []
     public init() {}
+
+    public var canUndo: Bool { !history.isEmpty }
+    public var selectedFiles: [URL] { files.filter(selected.contains) }
+    public var batch: [URL] { selected.isEmpty ? files : selectedFiles }
+
+    public func dragging(_ file: URL) -> [URL] {
+        selected.contains(file) ? selectedFiles : [file]
+    }
+
+    public mutating func select(_ file: URL, toggle: Bool = false, extend: Bool = false) {
+        guard let end = files.firstIndex(of: file) else { return }
+        if extend, let anchor, let start = files.firstIndex(of: anchor) {
+            let range = files[min(start, end)...max(start, end)]
+            selected = toggle ? selected.union(range) : Set(range)
+            return
+        }
+        anchor = file
+        if toggle {
+            if !selected.insert(file).inserted { selected.remove(file) }
+        } else {
+            selected = selected == [file] ? [] : [file]
+        }
+    }
+
+    public mutating func selectAll() {
+        selected = Set(files)
+        anchor = files.first
+    }
+
+    public mutating func deselect() {
+        selected.removeAll()
+        anchor = nil
+    }
+
+    public mutating func clear() { remove(files) }
+
+    public mutating func undo() {
+        guard let previous = history.popLast() else { return }
+        // Preserve later drops, including files re-collected after removal.
+        let current = files
+        files = previous.files
+        collect(current)
+        selected = previous.selected
+        anchor = previous.anchor
+    }
 
     public mutating func collect(_ urls: [URL]) {
         var known = Set(files)
@@ -13,7 +66,12 @@ public struct Shelf: Equatable {
 
     public mutating func remove(_ urls: [URL]) {
         let removed = Set(urls)
+        guard files.contains(where: removed.contains) else { return }
+        history.append(Snapshot(files: files, selected: selected, anchor: anchor))
+        if history.count > 20 { history.removeFirst() }
         files.removeAll(where: removed.contains)
+        selected.subtract(removed)
+        if let anchor, removed.contains(anchor) { self.anchor = nil }
     }
 
     public mutating func finish(_ selection: [URL], copied: Bool) {
