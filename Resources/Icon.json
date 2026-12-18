@@ -1,7 +1,7 @@
 {
   "shapes": [
     {
-      "ink": "primary",
+      "ink": "secondary",
       "rect": [
         224,
         280,
@@ -11,7 +11,7 @@
       "radius": 44
     },
     {
-      "ink": "secondary",
+      "ink": "primary",
       "rect": [
         288,
         422,
@@ -21,7 +21,7 @@
       "radius": 49
     },
     {
-      "ink": "secondary",
+      "ink": "primary",
       "rect": [
         505,
         422,
