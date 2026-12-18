@@ -53,3 +53,17 @@ final class ShelfTests: XCTestCase {
                                             inside: false, waitForExit: false), .compact)
     }
 }
+
+extension ShelfTests {
+    func testSimilarExportNamesKeepTheirDistinctSuffixes() {
+        var shelf = Shelf()
+        let a = URL(fileURLWithPath: "/A/Studio-Session-Preview.mp4")
+        let b = URL(fileURLWithPath: "/B/Studio-Session-Master.mp4")
+        shelf.collect([a])
+        XCTAssertEqual(shelf.displayNames[a], a.lastPathComponent)
+        shelf.collect([b])
+        XCTAssertEqual(shelf.displayNames[a], "…Preview.mp4")
+        XCTAssertEqual(shelf.displayNames[b], "…Master.mp4")
+        XCTAssertEqual(shelf.files, [a, b])
+    }
+}

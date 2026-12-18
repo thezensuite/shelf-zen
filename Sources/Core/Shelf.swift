@@ -42,3 +42,19 @@ public enum Presentation {
         return inside && !waitForExit ? .expanded : .compact
     }
 }
+
+extension Shelf {
+    // Keep the distinguishing part of long names visible in a row of similar exports.
+    public var displayNames: [URL: String] {
+        let names = files.map(\.lastPathComponent)
+        let common = names.dropFirst().reduce(names.first ?? "") { $0.commonPrefix(with: $1) }
+        let split = common.lastIndex(where: { " _-".contains($0) })
+        let prefix = split.map { common.distance(from: common.startIndex, to: $0) + 1 } ?? 0
+        let shorten = files.count > 1 && prefix >= 5 && names.contains { $0.count > 15 }
+            && names.allSatisfy { $0.count > prefix }
+        return Dictionary(uniqueKeysWithValues: files.map { url in
+            let name = url.lastPathComponent
+            return (url, shorten ? "…" + String(name.dropFirst(prefix)) : name)
+        })
+    }
+}

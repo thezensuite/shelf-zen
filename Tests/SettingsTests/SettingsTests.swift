@@ -53,7 +53,7 @@ final class SettingsTests: XCTestCase {
             && NSScreen.screens.first?.backingScaleFactor == 2
         for name in ["empty", "expanded", "compact"] {
             if name == "expanded" {
-                model.shelf.collect(["Sketch.png", "Plan.pdf"].map { URL(fileURLWithPath: "/Fixture/" + $0) })
+                model.shelf.collect(["Studio-Session-Preview.mp4", "Studio-Session-Master.mp4", "Studio-Session-Review.mp4"].map { URL(fileURLWithPath: "/Fixture/" + $0) })
             }
             try ZenSnapshot.verify(PrimaryPanel(model: model, compact: name == "compact", settings: {}),
                                    name: retina15 ? name + "-2x" : name, directory: dir,
