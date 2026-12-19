@@ -13,6 +13,8 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     private var window: NSWindow?
     private var monitor: Any?
     private var timer: Timer?
+    private var finderDeparture: Date?
+    private var returnFocusUntil = Date.distantPast
     private var gate = DragGate(generation: NSPasteboard(name: .drag).changeCount)
     private var manual = false
     private var trackingMenu = false
@@ -53,11 +55,15 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         self.timer = timer
         RunLoop.main.add(timer, forMode: .common)
         if context.standalone {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(applicationLeft(_:)),
+                name: NSWorkspace.didDeactivateApplicationNotification, object: nil)
             NSApp.servicesProvider = ShelfInbox.shared
             model.dockChanged = { [weak self] in self?.configureDock($0) }
             configureDock(model.showDock)
             ShelfInbox.shared.connect { [weak self] files in
                 guard let self else { return }
+                // Launch Services can activate us just before or after delivering files.
+                self.returnFocusUntil = Date().addingTimeInterval(0.5)
                 self.model.shelf.collect(files)
                 self.model.collapse()
                 self.refresh()
@@ -82,6 +88,22 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         }
     }
 
+    @objc private func applicationLeft(_ notification: Notification) {
+        let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        finderDeparture = app?.bundleIdentifier == "com.apple.finder" ? Date() : nil
+    }
+
+    private func restoreFinderFocus() {
+        guard Date() < returnFocusUntil, !manual, window?.isKeyWindow != true,
+              let departure = finderDeparture, Date().timeIntervalSince(departure) < 1,
+              NSApp.isActive, NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
+              let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+        else { return }
+        returnFocusUntil = .distantPast
+        NSApp.yieldActivation(to: finder)
+        finder.activate()
+    }
+
     private func configureDock(_ visible: Bool) {
         NSApp.setActivationPolicy(visible ? .regular : .accessory)
         syncBadge()
@@ -93,6 +115,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     }
 
     private func focusShelf() {
+        returnFocusUntil = .distantPast
         waitForExit = false
         panel.makeKey()
     }
@@ -184,6 +207,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
 
     func stop() async {
         if context.standalone {
+            NSWorkspace.shared.notificationCenter.removeObserver(self)
             ShelfInbox.shared.disconnect()
             NSApp.servicesProvider = nil
             NSApp.dockTile.badgeLabel = nil
@@ -228,6 +252,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     }
 
     @objc private func present() {
+        returnFocusUntil = .distantPast
         manual = true
         waitForExit = false
         refresh()
@@ -236,6 +261,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     }
 
     private func refresh() {
+        if context.standalone { restoreFinderFocus() }
         let down = NSEvent.pressedMouseButtons & 1 != 0
         let board = NSPasteboard(name: .drag)
         let incoming = gate.accepts(down: down, generation: board.changeCount,

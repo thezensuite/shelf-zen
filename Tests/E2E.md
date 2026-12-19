@@ -37,7 +37,7 @@ The smoke executable must open the shelf and Settings, close them and exit succe
 | F07 | Collect Alpha, Beta and a third fixture. Click Alpha, then Command-click the third item. Cancel a drag of the selected pair, then drag a selected tile into Out. | The stack count of 2 and two blue outlines appear. Cancellation retains all three and the selection. Only the first and third files reach Out. Beta stays on the shelf. |
 | F08 | Restore via Undo Removal. Click Beta, then Shift-click the third item. Press Delete and ⌘Z. Press ⌘A, Space, then Escape. | The range disappears, then returns in order with the selection intact. Preview opens and closes. The copies in Out do not change. |
 | F09 | Use … → Clear Shelf. Click Undo. Repeat and wait seven seconds, then use the menu bar icon’s secondary menu → Undo Removal. | Both paths restore all three references. Hover alone never captures shortcuts from Finder. No originals or copies change. |
-| F10 | In Finder, select Alpha and Beta and choose Services → Add to ShelfZen. Repeat with the same files. Hover over the count. | Two unique items appear in a vertical shelf at the right center, or left center with a right Dock. |
+| F10 | In Finder, select Alpha and Beta and choose Services → Add to ShelfZen. Repeat with the same files. Hover over the count. | Finder stays frontmost. Two unique items appear in a vertical shelf at the right center, or left center with a right Dock. |
 | F11 | Enable Show Dock icon, check the count and drop a third fixture on the Dock icon. Click the icon, then disable it again. | The badge increases to three. The icon opens the shelf. Disabling hides the running app icon and keeps the files and menu item. |
 
 ## Cleanup and evidence
