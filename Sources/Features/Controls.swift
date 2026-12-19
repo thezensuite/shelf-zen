@@ -9,6 +9,14 @@ import ZenUI
 final class Model: ObservableObject {
     @Published var shelf = Shelf()
     @Published var names: Bool { didSet { defaults?.set(names, forKey: "names") } }
+    var dockChanged: (Bool) -> Void = { _ in }
+    let standalone: Bool
+    @Published var showDock: Bool {
+        didSet {
+            defaults?.set(showDock, forKey: "showDock")
+            dockChanged(showDock)
+        }
+    }
     @Published var preview: URL?
     var exporting = false
     var focus: () -> Void = {}
@@ -19,7 +27,9 @@ final class Model: ObservableObject {
     var collapse: () -> Void = {}
     private let defaults: UserDefaults?
 
-    init(defaults: UserDefaults? = nil) {
+    init(defaults: UserDefaults? = nil, standalone: Bool = true) {
+        self.standalone = standalone
+        showDock = defaults?.bool(forKey: "showDock") ?? false
         self.defaults = defaults
         names = defaults?.object(forKey: "names") as? Bool ?? true
     }
@@ -114,49 +124,53 @@ struct PrimaryPanel: View {
     let settings: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            if model.shelf.files.isEmpty && model.offeringUndo {
-                Text("Shelf cleared")
-                Button("Undo", action: model.undo).buttonStyle(.link)
-            } else if model.shelf.files.isEmpty {
-                Image(systemName: "tray.and.arrow.down").font(.title2)
-                Text("Drop files here").font(.headline)
+        VStack(spacing: 6) {
+            if model.shelf.files.isEmpty {
+                if model.offeringUndo {
+                    Text("Shelf cleared").font(.caption)
+                    Button("Undo", action: model.undo).buttonStyle(.link)
+                } else {
+                    Image(systemName: "tray.and.arrow.down").font(.title2)
+                    Text("Drop here").font(.callout.weight(.medium))
+                    ZenSettingsButton(action: settings)
+                }
             } else if compact {
-                Label("\(model.shelf.files.count)", systemImage: "tray.full.fill").font(.headline)
+                Image(systemName: "tray.full.fill").font(.headline)
+                Text(String(model.shelf.files.count)).font(.callout.weight(.semibold))
             } else {
                 let titles = model.shelf.displayNames
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 2) {
+                let rows = CGFloat(min(5, model.shelf.files.count))
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(spacing: 2) {
                         ForEach(model.shelf.files, id: \.self) { url in
                             FileTile(url: url, title: titles[url] ?? url.lastPathComponent, model: model)
                         }
                     }
-                }.frame(width: CGFloat(min(5, model.shelf.files.count)) * 98 - 2,
-                        height: model.names ? 66 : 48)
-                Divider().frame(height: 32)
-                if model.shelf.files.count > 1 {
-                    VStack(spacing: 5) {
-                        Image(systemName: "square.stack").font(.system(size: 20))
-                        Text(model.shelf.selected.isEmpty ? "Drag all" : "Drag \(model.shelf.selected.count)").font(.caption.weight(.medium))
+                }.frame(width: 96, height: rows * (model.names ? 68 : 50) - 2)
+                Divider().frame(width: 84)
+                HStack(spacing: 6) {
+                    if model.shelf.files.count > 1 {
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.stack")
+                            Text(model.shelf.selected.isEmpty ? "All" : String(model.shelf.selected.count))
+                                .font(.caption.weight(.semibold))
+                        }
+                        .frame(width: 54, height: 24)
+                        .overlay(DragHandle(model: model))
+                        .help(model.shelf.selected.isEmpty ? "Drag all files" : "Drag selected files")
                     }
-                    .frame(width: 50, height: 48)
-                    .overlay(DragHandle(model: model))
-                    .help(model.shelf.selected.isEmpty ? "Drag all files" : "Drag selected files")
-                }
-            }
-            if !compact {
-                if model.shelf.files.isEmpty {
-                    ZenSettingsButton(action: settings)
-                } else {
                     Button(action: model.actions) {
                         Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold))
                             .frame(width: 24, height: 24).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel("Shelf actions").help("Shelf actions")
                 }
             }
-        }.padding(.horizontal, compact || model.shelf.files.isEmpty ? 14 : 8)
-            .padding(.vertical, compact ? 7 : (model.shelf.files.isEmpty ? 10 : 6)).zenPanelStyle()
-            .popover(item: $model.previewItem) { item in
+        }
+        .frame(minWidth: compact ? 28 : 84)
+        .padding(.horizontal, 7)
+        .padding(.vertical, compact ? 11 : 8)
+        .zenPanelStyle()
+            .popover(item: $model.previewItem, arrowEdge: .leading) { item in
                 Preview(url: item.url).frame(width: 400, height: 300)
             }
     }
@@ -184,12 +198,15 @@ struct ProductSettings: View {
         ZenSettings(tabs: ZenTabs("Shelf"), services: services, height: 460, initial: initial) { _ in
             Form {
                 Section("Appearance") {
+                    if model.standalone {
+                        Toggle("Show Dock icon", isOn: $model.showDock)
+                    }
                     Toggle(isOn: $model.names) { Label("Show file names", systemImage: "textformat") }
                 }
                 Section("Using the shelf") {
-                    Label("Drop files at the bottom of the screen.", systemImage: "tray.and.arrow.down")
-                    Label("Hover to expand the shelf.", systemImage: "cursorarrow")
-                    Label("Drag one icon or use Drag all to copy files.", systemImage: "square.stack")
+                    Label("Drop files on the side shelf.", systemImage: "tray.and.arrow.down")
+                    Label("Finder → Services → Add to ShelfZen", systemImage: "folder")
+                    Label("Drag the stack to copy files.", systemImage: "square.stack")
                 }
             }
         } footer: {

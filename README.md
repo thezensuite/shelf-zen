@@ -7,9 +7,13 @@
 
 ## Use
 
-Drag files in Finder. Drop them on the shelf above the bottom edge of the screen. Repeat from other folders. Move away and hover over the count to expand it. Scroll sideways for more files. Double-click a file to preview it. Hover and click × in the top-right corner to remove its reference. Long names with a shared prefix show their distinct endings. Hover for the full path. Local photos and videos use Quick Look thumbnails when available. Other items use file icons.
+Drag files in Finder. Drop them on the shelf at the middle of the right edge (left when the Dock is on the right). Repeat from other folders. Move away and hover over the count to expand it. Scroll vertically for more files. Double-click a file to preview it. Hover and click × in the top-right corner to remove its reference. Long names with a shared prefix show their distinct endings. Hover for the full path. Local photos and videos use Quick Look thumbnails when available. Other items use file icons.
 
-Click to select a file. Command-click to toggle individual files or Shift-click to select a range. Drag a selected file or **Drag N** to copy the selection in shelf order. Drag an unselected file to copy just that file. With no selection, **Drag all** copies the entire shelf.
+In Finder, right-click one or more files and choose **Services → Add to ShelfZen**. macOS controls placement and visibility of Services. If hidden, enable the service in System Settings → Keyboard → Keyboard Shortcuts → Services.
+
+The standalone app starts with its Dock icon hidden. Turn on **Show Dock icon** in Shelf settings to see the current count, drop files onto the icon or click it to open the shelf.
+
+Click to select a file. Command-click to toggle individual files or Shift-click to select a range. Drag a selected file or the numbered stack to copy the selection in shelf order. Drag an unselected file to copy just that file. With no selection, the **All** stack copies the entire shelf.
 
 Click **…** or right-click an item for Quick Look, Select All, Remove Selected, Clear Shelf and Undo Removal. With the shelf focused, use Space to preview, ⌘A to select all, Delete to remove the selection, ⌘Z to restore the previous removal and Escape to clear the selection. After clearing, click **Undo** within six seconds or right-click the menu bar icon and choose **Undo Removal**. Up to 20 removals are kept in memory until quit. Undo only restores shelf references and selections. Copies already made at the destination stay there.
 

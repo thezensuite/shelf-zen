@@ -87,12 +87,56 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(services.updates, .unavailable)
     }
 
+    @MainActor func testInboxBuffersOnlyFileURLsAndForwardsMultipleItems() throws {
+        let inbox = ShelfInbox()
+        let urls = [URL(fileURLWithPath: "/A/a.mp4"), URL(fileURLWithPath: "/B/b.jpg")]
+        inbox.receive([urls[0], try XCTUnwrap(URL(string: "https://example.org"))])
+        var batches: [[URL]] = []
+        inbox.connect { batches.append($0) }
+        XCTAssertEqual(batches, [[urls[0]]])
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        XCTAssertTrue(board.writeObjects(urls as [NSURL]))
+        var error: NSString?
+        inbox.addToShelf(board, userData: nil, error: &error)
+        XCTAssertNil(error)
+        XCTAssertEqual(batches.last, urls)
+        board.clearContents()
+        board.setPropertyList(urls.map(\.path), forType: .init("NSFilenamesPboardType"))
+        XCTAssertEqual(ShelfInbox.files(on: board), urls)
+        board.clearContents()
+        board.setString("text", forType: .string)
+        inbox.addToShelf(board, userData: nil, error: &error)
+        XCTAssertNotNil(error)
+        inbox.disconnect()
+        inbox.receive(urls)
+        XCTAssertEqual(batches.count, 2)
+    }
+
+    @MainActor func testDockOptInPersists() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = Model(defaults: defaults)
+        XCTAssertFalse(model.showDock)
+        var applied = false
+        model.dockChanged = { applied = $0 }
+        model.showDock = true
+        XCTAssertTrue(applied)
+        XCTAssertTrue(Model(defaults: defaults).showDock)
+        model.showDock = false
+        XCTAssertFalse(Model(defaults: defaults).showDock)
+    }
+
     func testPlacementNearScreenEdges() {
         let screen = CGRect(x: -900, y: 10, width: 900, height: 700)
         for x: CGFloat in [-900, -450, 0] {
             let frame = Placement.panel(CGSize(width: 310, height: 120), area: screen.offsetBy(dx: x, dy: 0))
-            XCTAssertEqual(frame.midX, screen.midX + x)
-            XCTAssertEqual(frame.minY, screen.minY + 12)
+            XCTAssertEqual(frame.maxX, screen.maxX + x - 12)
+            XCTAssertEqual(frame.midY, screen.midY)
+            let left = Placement.panel(frame.size, area: screen.offsetBy(dx: x, dy: 0), left: true)
+            XCTAssertEqual(left.minX, screen.minX + x + 12)
+            XCTAssertEqual(left.midY, screen.midY)
         }
     }
 }

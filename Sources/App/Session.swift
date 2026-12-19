@@ -21,6 +21,9 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     private var showingUndo = false
     private var waitForExit = false
     private var compact: Bool?
+    private var left = false
+    private var dockRight = false
+    private var nextDockCheck = Date.distantPast
     private var lastCount = 0
     private var lastNames = true
     private var area: CGRect?
@@ -28,7 +31,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
 
     init(context: ZenModuleContext) {
         self.context = context
-        model = Model(defaults: context.defaults)
+        model = Model(defaults: context.defaults, standalone: context.standalone)
     }
 
     func start() {
@@ -50,6 +53,15 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         self.timer = timer
         RunLoop.main.add(timer, forMode: .common)
         if context.standalone {
+            NSApp.servicesProvider = ShelfInbox.shared
+            model.dockChanged = { [weak self] in self?.configureDock($0) }
+            configureDock(model.showDock)
+            ShelfInbox.shared.connect { [weak self] files in
+                guard let self else { return }
+                self.model.shelf.collect(files)
+                self.model.collapse()
+                self.refresh()
+            }
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
             status = item
             ZenStatusMenu.configure(item, product: product, fallback: "tray.full.fill",
@@ -68,6 +80,16 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
             // the delegate's async shutdown can drain on the main actor.
             perform(#selector(smokeTest), with: nil, afterDelay: 0)
         }
+    }
+
+    private func configureDock(_ visible: Bool) {
+        NSApp.setActivationPolicy(visible ? .regular : .accessory)
+        syncBadge()
+    }
+
+    private func syncBadge() {
+        let count = model.shelf.files.count
+        NSApp.dockTile.badgeLabel = model.showDock && count > 0 ? String(count) : nil
     }
 
     private func focusShelf() {
@@ -161,6 +183,11 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     }
 
     func stop() async {
+        if context.standalone {
+            ShelfInbox.shared.disconnect()
+            NSApp.servicesProvider = nil
+            NSApp.dockTile.badgeLabel = nil
+        }
         timer?.invalidate()
         timer = nil
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -174,7 +201,10 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         status = nil
     }
 
-    func presentFeature() { present() }
+    func presentFeature() {
+        if manual && panel.isVisible { dismiss() }
+        else { present() }
+    }
 
     func settingsView() -> AnyView {
         context.settings(ProductSettings(model: model, services: context.services))
@@ -215,6 +245,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         let inside = panel.isVisible && panel.frame.contains(point)
         if !inside && panel.isVisible { waitForExit = false }
         let count = model.shelf.files.count
+        if context.standalone && lastCount != count { syncBadge() }
         if count == 0 && lastCount > 0 { manual = false }
         // Shrinking the panel can leave a stationary pointer outside it.
         // Keep keyboard undo available until the pointer moves or the notice expires.
@@ -237,15 +268,21 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         guard let screen = (incoming || !panel.isVisible ? pointerScreen : panel.screen)
             ?? pointerScreen ?? NSScreen.main else { return }
         let visible = screen.visibleFrame
+        if Date() >= nextDockCheck {
+            dockRight = UserDefaults.standard.persistentDomain(forName: "com.apple.dock")?["orientation"] as? String == "right"
+            nextDockCheck = Date().addingTimeInterval(2)
+        }
+        let onLeft = visible.maxX < screen.frame.maxX - 2 || dockRight
         let small = presentation == .compact
         // The last transfer can hide the panel before the empty host is measured.
         if !panel.isVisible || showingUndo != offerUndo || compact != small || count != lastCount
-            || lastNames != model.names || area != visible {
+            || lastNames != model.names || area != visible || onLeft != left {
             let host = DropHost(rootView: PrimaryPanel(model: model, compact: small,
                                                        settings: { [weak self] in self?.settings() }))
             panel.contentView = host
             host.registerForDraggedTypes([.fileURL])
-            panel.setFrame(Placement.panel(host.fittingSize, area: visible), display: true)
+            panel.setFrame(Placement.panel(host.fittingSize, area: visible, left: onLeft), display: true)
+            left = onLeft
             showingUndo = offerUndo
             compact = small
             lastCount = count
