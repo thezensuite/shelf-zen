@@ -47,6 +47,10 @@ struct DragHandle: NSViewRepresentable {
             guard start != nil, let file, let model else { return }
             start = nil
             model.focus()
+            if event.clickCount == 2 && event.modifierFlags.intersection([.command, .shift, .control, .option]).isEmpty {
+                model.preview = file
+                return
+            }
             model.shelf.select(file, toggle: event.modifierFlags.contains(.command),
                                extend: event.modifierFlags.contains(.shift))
         }

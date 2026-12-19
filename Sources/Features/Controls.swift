@@ -80,27 +80,22 @@ struct FileTile: View {
         .overlay {
             if model.shelf.selected.contains(url) {
                 RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 1.5)
-                    .overlay(alignment: .topTrailing) {
-                        if !hovering {
-                            Image(systemName: "checkmark.circle.fill").symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, Color.accentColor).padding(3)
-                        }
-                    }
             }
         }
         .overlay(DragHandle(file: url, model: model))
-        .overlay(alignment: .top) {
-            HStack(spacing: 0) {
-                Button { model.preview = url } label: {
-                    Image(systemName: "eye").frame(width: 20, height: 32).contentShape(Rectangle())
-                }.help("Preview").accessibilityLabel("Preview " + url.lastPathComponent)
-                Spacer()
+        .overlay(alignment: .topTrailing) {
+            if hovering {
                 Button { model.remove([url]) } label: {
-                    Image(systemName: "xmark").frame(width: 20, height: 32).contentShape(Rectangle())
-                }.help("Remove from shelf").accessibilityLabel("Remove " + url.lastPathComponent)
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .semibold))
+                        .frame(width: 15, height: 15)
+                        .background(.primary.opacity(0.12), in: Circle())
+                        .frame(width: 22, height: 22).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Remove from shelf")
+                .accessibilityLabel("Remove " + url.lastPathComponent)
             }
-            .padding(.top, 6).font(.system(size: 11, weight: .medium)).buttonStyle(.plain)
-            .opacity(hovering ? 1 : 0).allowsHitTesting(hovering)
         }
         .help(url.path)
         .onHover { hovering = $0 }

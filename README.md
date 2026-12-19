@@ -7,7 +7,7 @@
 
 ## Use
 
-Drag files in Finder. Drop them on the shelf above the bottom edge of the screen. Repeat from other folders. Move away and hover over the count to expand it. Scroll sideways for more files. Hover over a file to reveal the eye for preview and × to remove its reference. Long names with a shared prefix show their distinct endings. Hover for the full path. Local photos and videos use Quick Look thumbnails when available. Other items use file icons.
+Drag files in Finder. Drop them on the shelf above the bottom edge of the screen. Repeat from other folders. Move away and hover over the count to expand it. Scroll sideways for more files. Double-click a file to preview it. Hover and click × in the top-right corner to remove its reference. Long names with a shared prefix show their distinct endings. Hover for the full path. Local photos and videos use Quick Look thumbnails when available. Other items use file icons.
 
 Click to select a file. Command-click to toggle individual files or Shift-click to select a range. Drag a selected file or **Drag N** to copy the selection in shelf order. Drag an unselected file to copy just that file. With no selection, **Drag all** copies the entire shelf.
 

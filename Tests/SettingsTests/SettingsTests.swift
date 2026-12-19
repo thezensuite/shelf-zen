@@ -44,6 +44,26 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(collapsed)
     }
 
+    @MainActor func testDoubleClickPreviewsWithoutTogglingSelection() throws {
+        let file = URL(fileURLWithPath: "/Fixture/Clip.mp4")
+        let model = Model()
+        model.shelf.collect([file])
+        let source = DragHandle.Source()
+        source.model = model
+        source.file = file
+        for count in 1...2 {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: .zero,
+                    modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                    eventNumber: count, clickCount: count, pressure: 1))
+                if type == .leftMouseDown { source.mouseDown(with: event) }
+                else { source.mouseUp(with: event) }
+            }
+            XCTAssertEqual(model.shelf.selectedFiles, [file])
+            XCTAssertEqual(model.preview, count == 2 ? file : nil)
+        }
+    }
+
     @MainActor func testPanel() throws {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("References")
