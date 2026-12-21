@@ -1,12 +1,73 @@
 name: macOS
-on: [pull_request, workflow_dispatch]
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [test, rehearse, publish]
+        default: test
+        description: Publish only promotes a verified rehearsal
+      bump:
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      expected_sha:
+        type: string
+        description: Optional exact main commit
+      previous:
+        type: string
+        description: Latest stable tag for rehearsal and publication (including v)
+      rehearsal:
+        type: string
+        description: Successful rehearsal run ID required to publish
+permissions:
+  contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-permissions:
-  contents: read
+
 jobs:
+  validate:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation != 'test'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate the manual release request
+        env:
+          TAG: ${{ inputs.previous }}
+          TARGET: ${{ inputs.expected_sha || github.sha }}
+          MODE: ${{ inputs.operation }}
+          SOURCE: ${{ inputs.rehearsal }}
+        run: |
+          set -eu
+          test "$GITHUB_REF" = refs/heads/main
+          test "$TARGET" = "$GITHUB_SHA"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$MODE" = rehearse || ("$MODE" = publish && "$SOURCE" =~ ^[0-9]+$) ]]
+
+  reuse:
+    if: >-
+      github.repository == 'thezensuite/shelf-zen' && github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && inputs.operation == 'rehearse'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      verified: ${{ steps.evidence.outputs.verified }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B ci/reuse.py
+
   test:
+    needs: reuse
+    if: ${{ !cancelled() && needs.reuse.outputs.verified != 'true' && inputs.operation != 'publish' }}
     strategy:
       fail-fast: false
       matrix:
@@ -20,15 +81,46 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: thezensuite/zen-workflows/app-ci@ea183f6c0b8427d3a5458c6e08ca6f9918f56d07
+      - id: source
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - uses: thezensuite/zen-workflows/app-ci@da539bb3c691c5a3d97a8d8955cdb406bb9cd299
         with:
           major: ${{ matrix.major }}
           arch: arm64
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ShelfZen-dev-${{ matrix.runner }}
+          path: dist/*.dmg*
+          if-no-files-found: error
       - name: Save synthetic UI renders for review
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: settings-${{ matrix.runner }}
+          name: ${{ job.status == 'success' && 'settings' || 'diagnostics' }}-${{ matrix.runner }}-pr${{ github.event.pull_request.number || 0 }}-${{ steps.source.outputs.tree }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/ZenSnapshots/
           if-no-files-found: error
           retention-days: 7
+
+  deliver:
+    needs: [validate, reuse, test]
+    if: >-
+      !cancelled() && needs.validate.result == 'success' && github.repository == 'thezensuite/shelf-zen' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && inputs.previous != '' &&
+      ((inputs.operation == 'rehearse' &&
+        (needs.test.result == 'success' ||
+         (needs.test.result == 'skipped' && needs.reuse.result == 'success' && needs.reuse.outputs.verified == 'true'))) ||
+       (inputs.operation == 'publish' && inputs.rehearsal != ''))
+    permissions:
+      contents: write
+      actions: read
+    uses: thezensuite/zen-workflows/.github/workflows/release.yml@da539bb3c691c5a3d97a8d8955cdb406bb9cd299
+    secrets:
+      ZEN_APPLE_ENVELOPE_V1: ${{ secrets.ZEN_APPLE_ENVELOPE_V1 }}
+      ZEN_APPLE_RELEASE_KEY_V1: ${{ secrets.ZEN_APPLE_RELEASE_KEY_V1 }}
+      SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+    with:
+      operation: ${{ inputs.operation }}
+      expected_sha: ${{ inputs.expected_sha || github.sha }}
+      previous: ${{ inputs.previous }}
+      bump: ${{ inputs.bump }}
+      rehearsal: ${{ inputs.rehearsal }}
