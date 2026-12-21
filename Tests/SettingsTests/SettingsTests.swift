@@ -11,18 +11,10 @@ final class SettingsTests: XCTestCase {
         guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" else {
             return super.invokeTest()
         }
-        // SwiftPM buffers XCTest output. Preserve the failing case and thread stacks
+        // SwiftPM buffers XCTest output. Preserve the failing case
         // before a blocked AppKit call can exhaust the entire hosted job.
         let test = name
-        let timeout = DispatchWorkItem {
-            let trace = Process()
-            trace.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
-            trace.arguments = [String(ProcessInfo.processInfo.processIdentifier), "1", "10", "-mayDie",
-                               "-file", "/dev/stderr"]
-            try? trace.run()
-            if trace.isRunning { trace.waitUntilExit() }
-            fatalError("Timed out in " + test)
-        }
+        let timeout = DispatchWorkItem { fatalError("Timed out in " + test) }
         DispatchQueue.global().asyncAfter(deadline: .now() + 90, execute: timeout)
         defer { timeout.cancel() }
         super.invokeTest()
@@ -79,7 +71,24 @@ final class SettingsTests: XCTestCase {
     @MainActor func testPanel() throws {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("References")
-        let model = Model(previewFileIcon: NSWorkspace.shared.icon(for: .data))
+        // IconServices can block indefinitely on a headless Intel runner, even
+        // for a generic type. Draw the synthetic document without any XPC calls.
+        let document = NSImage(size: NSSize(width: 36, height: 36), flipped: false) { _ in
+            let outline = NSBezierPath()
+            outline.move(to: NSPoint(x: 6, y: 2))
+            outline.line(to: NSPoint(x: 30, y: 2))
+            outline.line(to: NSPoint(x: 30, y: 25))
+            outline.line(to: NSPoint(x: 21, y: 34))
+            outline.line(to: NSPoint(x: 6, y: 34))
+            outline.close()
+            NSColor(white: 0.97, alpha: 1).setFill()
+            outline.fill()
+            NSColor(white: 0.78, alpha: 1).setStroke()
+            outline.lineWidth = 0.5
+            outline.stroke()
+            return true
+        }
+        let model = Model(previewFileIcon: document)
         // Small SF Symbols and labels round to different widths on the built-in Retina display.
         let retina15 = ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 15
             && NSScreen.screens.first?.backingScaleFactor == 2
