@@ -1,6 +1,13 @@
-# Manual releases
+# Verified releases
 
-Pull requests run unprivileged checks. Merging does not sign, tag or publish.
+Product changes on protected main request a patch rehearsal automatically.
+The dispatcher cannot publish. Inspect the separate signing run and record
+its ID. Documentation, test and workflow changes alone do not trigger signing.
+For manual recovery, check existing runs and Apple submissions first. Use
+the explicit **publish** operation only after approving the verified bytes
+for the current main commit. Never rerun signing to repair a website delay.
+
+Pull requests run unprivileged checks. Merging never publishes a release.
 Keep the tracked version and build at the initial stable release. Version bumps
 apply only to a disposable checkout. Preserve the bundle ID, public key and
 original appcast.xml feed. Do not use local publication after enrollment.
