@@ -10,11 +10,15 @@ final class Model: ObservableObject {
     @Published var shelf = Shelf()
     @Published var names: Bool { didSet { defaults?.set(names, forKey: "names") } }
     @Published var preview: URL?
+    // Snapshot fixtures have no backing files. Keep system icon and thumbnail
+    // requests out of those renders without changing live file handling.
+    let previewFileIcon: NSImage?
     var exporting = false
     var collapse: () -> Void = {}
     private let defaults: UserDefaults?
 
-    init(defaults: UserDefaults? = nil) {
+    init(defaults: UserDefaults? = nil, previewFileIcon: NSImage? = nil) {
+        self.previewFileIcon = previewFileIcon
         self.defaults = defaults
         names = defaults?.object(forKey: "names") as? Bool ?? true
     }
@@ -36,7 +40,7 @@ struct FileTile: View {
     @State private var thumbnail: NSImage?
 
     private func loadThumbnail() async {
-        guard let type = UTType(filenameExtension: url.pathExtension),
+        guard model.previewFileIcon == nil, let type = UTType(filenameExtension: url.pathExtension),
               type.conforms(to: .movie) || type.conforms(to: .image) else { return }
         let local = await Task.detached(priority: .utility) {
             let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .volumeIsLocalKey,
@@ -59,7 +63,7 @@ struct FileTile: View {
                         .frame(width: 54, height: 36)
                         .clipShape(RoundedRectangle(cornerRadius: 5))
                 } else {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                    Image(nsImage: model.previewFileIcon ?? NSWorkspace.shared.icon(forFile: url.path))
                         .resizable().frame(width: 36, height: 36)
                 }
             }.task(id: url) { await loadThumbnail() }
