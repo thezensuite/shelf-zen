@@ -27,6 +27,8 @@ final class SettingsTests: XCTestCase {
     }
 
     @MainActor func testFileDropOnPrivatePasteboard() {
+        // This can run before the snapshots initialize AppKit on a fresh CI host.
+        _ = NSApplication.shared
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         let model = Model()
