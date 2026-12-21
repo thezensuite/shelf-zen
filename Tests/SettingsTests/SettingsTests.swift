@@ -14,7 +14,15 @@ final class SettingsTests: XCTestCase {
         // SwiftPM buffers XCTest output. Preserve the failing case and thread stacks
         // before a blocked AppKit call can exhaust the entire hosted job.
         let test = name
-        let timeout = DispatchWorkItem { fatalError("Timed out in " + test) }
+        let timeout = DispatchWorkItem {
+            let trace = Process()
+            trace.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+            trace.arguments = [String(ProcessInfo.processInfo.processIdentifier), "1", "10", "-mayDie",
+                               "-file", "/dev/stderr"]
+            try? trace.run()
+            if trace.isRunning { trace.waitUntilExit() }
+            fatalError("Timed out in " + test)
+        }
         DispatchQueue.global().asyncAfter(deadline: .now() + 90, execute: timeout)
         defer { timeout.cancel() }
         super.invokeTest()

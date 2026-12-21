@@ -111,14 +111,17 @@ struct PrimaryPanel: View {
                 Label("\(model.shelf.files.count)", systemImage: "tray.full.fill").font(.headline)
             } else {
                 let titles = model.shelf.displayNames
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 2) {
-                        ForEach(model.shelf.files, id: \.self) { url in
-                            FileTile(url: url, title: titles[url] ?? url.lastPathComponent, model: model)
-                        }
-                    }
-                }.frame(width: CGFloat(min(5, model.shelf.files.count)) * 98 - 2,
-                        height: model.names ? 66 : 48)
+                let tiles = ForEach(model.shelf.files, id: \.self) { url in
+                    FileTile(url: url, title: titles[url] ?? url.lastPathComponent, model: model)
+                }
+                // Avoid a scroll view and lazy layout feedback when every tile fits.
+                if model.shelf.files.count <= 5 {
+                    HStack(spacing: 2) { tiles }
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 2) { tiles }
+                    }.frame(width: 5 * 98 - 2, height: model.names ? 66 : 48)
+                }
                 Divider().frame(height: 32)
                 if model.shelf.files.count > 1 {
                     VStack(spacing: 5) {
