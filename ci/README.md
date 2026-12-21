@@ -6,9 +6,10 @@ apply only to a disposable checkout. Preserve the bundle ID, public key and
 original appcast.xml feed. Do not use local publication after enrollment.
 
 1. Protect main and require all three test jobs. Restrict the release environment
-   to the main branch. In that environment only, configure APPLE_P12_BASE64,
-   APPLE_P12_PASSWORD, APPLE_TEAM_ID, ASC_KEY_BASE64, ASC_KEY_ID, ASC_ISSUER_ID
-   and this product's SPARKLE_PRIVATE_KEY. Never commit or log credentials.
+   to the main branch. Grant only this repository access to the existing
+   organization envelope ZEN_APPLE_ENVELOPE_V1. Put ZEN_APPLE_RELEASE_KEY_V1
+   and the app-specific SPARKLE_PRIVATE_KEY in the release environment only.
+   Never commit or log credentials.
 2. In Actions, dispatch macOS on main with operation rehearse, the exact main SHA,
    the latest stable tag including v, and the approved bump. Matching pull request
    checks can be reused. Otherwise the complete matrix must pass.
