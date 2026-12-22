@@ -12,7 +12,7 @@ Keep the tracked version and build at the initial stable release. Version bumps
 apply only to a disposable checkout. Preserve the bundle ID, public key and
 original appcast.xml feed. Do not use local publication after enrollment.
 
-1. Protect main and require all three test jobs. Restrict the release environment
+1. Protect main and require all five test jobs. Restrict the release environment
    to the main branch. Grant only this repository access to the existing
    organization envelope ZEN_APPLE_ENVELOPE_V1. Put ZEN_APPLE_RELEASE_KEY_V1
    and the app-specific SPARKLE_PRIVATE_KEY in the release environment only.
@@ -28,8 +28,50 @@ original appcast.xml feed. Do not use local publication after enrollment.
    rebuilding. Check the source tag, latest release, checksum and live appcast.
    Inspect any conflicting draft, tag or Apple submission before a retry.
 
-## Zen Suite plugin
+## Four-Mac utility delivery
 
-After a successful standalone publication, the independent plugin workflow builds a universal API 1 module from the exact release tag. It signs and notarizes with the protected release environment, verifies loading on Apple silicon and Intel, then attaches the module without replacing any existing file. A separate registry job announces the digest using GitHub OIDC. A plugin failure does not block the standalone update.
+The normal path reuses all five PR checks only for a matching Git tree on
+protected main. Missing or stale evidence triggers the full test matrix.
+These checks are separate from the four delivery jobs.
 
-For initial enrollment, verify the original signed v0.1.0 distribution and run **Zen Suite plugin → attach** once on protected main. Before retrying, inspect the latest release and the signing and attachment jobs. An existing module needs only the registry notification.
+1. One Mac builds the app and API 1 plugin concurrently in separate directories
+   from the same commit and planned version. It fetches the pinned public SDK
+   without credentials. One candidate archive carries both files.
+2. A fresh Mac verifies the archive, removes the module from the disk image
+   input and opens the release keychain once. Apple submissions can overlap.
+   Only the standalone update step receives Sparkle credentials. The verified
+   manifest covers the app files and any accepted module. App promotion checks
+   the entire manifest but uploads only the original standalone files.
+3. After rehearsal, a read-only Linux job checks the manifest and stages the
+   signed module by artifact ID. Two independent Macs load those exact bytes
+   with a clean host, one on Apple silicon and one on Intel. Neither receives
+   release credentials. The app can be promoted while these checks run.
+
+Plugin build or notarization failure leaves an app-only candidate. An invalid
+archive or changed manifest stops promotion. The shared jobs wait for both
+tasks, so a slow submission can delay a rehearsal. A runner failure affects
+both tasks on that runner. Repeated rehearsals of the same SHA skip automatic
+plugin submission. Inspect the original run before recovery.
+
+Plugin runs queue in one group. If the plugin finishes first, the
+publication event selects its artifact by commit, version, producer run,
+attempt, artifact ID and SHA-256. If publication finishes first, the
+producer checks the live tag again after both load checks. In either order
+the pinned SDK rechecks the stable release and bytes before upload. The
+registry receives a notification only after a successful attachment.
+
+If either workflow fails, inspect the app, plugin jobs, Apple submissions
+and release assets before recovery. Never rerun signing to retry an upload.
+On protected main, dispatch `plugin.yml` with `operation=attach` to reuse
+verified bytes or explicitly backfill the latest stable release when no
+usable artifact remains. Check for a pending producer first. An existing
+asset is never replaced. Candidates expire after seven days.
+
+For a separate nonpublishing test, use `operation=rehearse` and a successful
+`standalone_run` on this protected commit. The reserved version `0.0.0` is
+excluded from publication.
+
+Keep `ci/paired.py`, `ci/sign-plugin.sh` and `ci/plugin_parallel.py` aligned
+with `paired.py`, `sign-plugin.sh` and `parallel.py` in Zen Suite's
+`Tools/Plugins/`. Update the SDK revision in both workflows and in
+`ci/paired.py` together. Use a protected SDK revision that includes the product in its plugin catalog.

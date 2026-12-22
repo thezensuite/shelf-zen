@@ -105,6 +105,25 @@ jobs:
           path: ${{ runner.temp }}/ZenSnapshots/
           if-no-files-found: error
           retention-days: 7
+      - name: Check the universal plugin in a native Intel host
+        if: matrix.runner == 'macos-15-intel'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: thezensuite/zen-suite
+          ref: 5626734c795038a06bcc4bc8586eea3f53c50e8f
+          path: plugin-sdk
+          persist-credentials: false
+      - name: Exercise plugin download, load and settings
+        if: matrix.runner == 'macos-15-intel'
+        working-directory: plugin-sdk
+        env:
+          ZEN_PRODUCT: ShelfZen
+          ZEN_PLUGIN_SOURCE: ${{ github.workspace }}
+          ZEN_VERSION: 1.0.0
+        run: |
+          ./build.sh
+          ./Tools/check-package.sh
+          python3 -B ci/check_download.py
 
   deliver:
     needs: [validate, reuse, test]
