@@ -11,7 +11,9 @@ binary="$work/$product-$version-plugin-v1-arm64.dylib"
 mv "$RUNNER_TEMP/ready-plugin.dylib" "$binary"
 identifier="com.thezensuite.ZenSuite.plugin.$product.api1.v$version"
 codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" --identifier "$identifier" "$binary"
-lipo "$binary" -verify_arch arm64 x86_64
+for arch in arm64 x86_64; do
+    lipo "$binary" -verify_arch "$arch"
+done
 codesign --verify --all-architectures --strict "$binary"
 ditto -c -k --keepParent "$binary" "$work/plugin.zip"
 xcrun notarytool submit "$work/plugin.zip" --key "$ASC_KEY_FILE" --key-id "$ASC_KEY_ID" \

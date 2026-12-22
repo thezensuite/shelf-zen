@@ -50,7 +50,10 @@ These checks are separate from the four delivery jobs.
 Plugin build or notarization failure leaves an app-only candidate. An invalid
 archive or changed manifest stops promotion. The shared jobs wait for both
 tasks, so a slow submission can delay a rehearsal. A runner failure affects
-both tasks on that runner. Repeated rehearsals of the same SHA skip automatic
+both tasks on that runner. If no Mac was assigned, verify the runner ID,
+step count and signing status before planning a new rehearsal. A partial
+retry can preserve the app and deliberately skips plugin signing. Use a
+fresh reviewed revision for a full paired rehearsal. Repeated rehearsals of the same SHA skip automatic
 plugin submission. Inspect the original run before recovery.
 
 Plugin runs queue in one group. If the plugin finishes first, the
