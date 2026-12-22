@@ -47,6 +47,8 @@ See [manual release checks and publication](ci/README.md). A merge never publish
 
 ## Standalone app and library
 
+In [Zen Suite](https://thezensuite.com/docs/zen-suite/), turn on **ShelfZen** under **Apps**. Quit the standalone copy first. The shelf works without Accessibility access. Select **ShelfZen → System** in Zen Suite for plugin updates.
+
 The ShelfZen executable and an embedding host use the same ShelfZenModule library product.
 Import ShelfZenModule and ZenModule, then register ShelfZenModule() with ZenModuleHost.
 Registration is inert. Start shared services once in the host, enable the module explicitly,
