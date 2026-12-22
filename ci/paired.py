@@ -87,7 +87,9 @@ def isolate(tmp, product, version):
         raise ValueError("Unexpected disk image content")
     plugin = plugin.rename(tmp / "unsigned-plugin.dylib")
     try:
-        sp.run(["lipo", plugin, "-verify_arch", "arm64", "x86_64"], check=True)
+        # Xcode 27 lipo accepts one requested architecture per invocation.
+        for arch in ("arm64", "x86_64"):
+            sp.run(["lipo", plugin, "-verify_arch", arch], check=True)
         sp.run(["codesign", "--verify", "--strict", "--all-architectures", plugin], check=True)
         plugin.rename(tmp / "ready-plugin.dylib")
     except (OSError, sp.CalledProcessError):

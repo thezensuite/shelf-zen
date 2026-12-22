@@ -162,6 +162,25 @@ class DeliveryTests(unittest.TestCase):
         self.assertIn("github.event_name == 'workflow_dispatch' && needs.plan.outputs.sha", plugin)
         self.assertNotIn("SPARKLE_PRIVATE_KEY", plugin)
 
+    def test_each_module_slice_is_checked_before_signing(self):
+        image = self.out / "image"
+        image.mkdir()
+        version = self.p[r.VERSION]
+        plugin = image / f"plugin-{version}.dylib"
+        plugin.write_bytes(b"fixture")
+        with patch.object(d.paired.sp, "run") as run:
+            d.paired.isolate(self.out, r.APP, version)
+        checks = [call.args[0][2:] for call in run.call_args_list if call.args[0][0] == "lipo"]
+        self.assertEqual(checks, [["-verify_arch", "arm64"], ["-verify_arch", "x86_64"]])
+        ready = self.out / "ready-plugin.dylib"
+        self.assertEqual(ready.read_bytes(), b"fixture")
+        ready.rename(plugin)
+        with patch.object(d.paired.sp, "run", side_effect=[
+                None, subprocess.CalledProcessError(1, "lipo")]):
+            d.paired.isolate(self.out, r.APP, version)
+        self.assertFalse(ready.exists())
+        self.assertFalse(list(image.iterdir()))
+
     def test_partial_retry_does_not_resubmit_module(self):
         module = self.out / "ready-plugin.dylib"
         module.write_bytes(b"fixture")
