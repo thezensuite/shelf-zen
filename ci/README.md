@@ -27,3 +27,9 @@ original appcast.xml feed. Do not use local publication after enrollment.
    that rehearsal ID within seven days. It promotes the verified files without
    rebuilding. Check the source tag, latest release, checksum and live appcast.
    Inspect any conflicting draft, tag or Apple submission before a retry.
+
+## Zen Suite plugin
+
+After a successful standalone publication, the independent plugin workflow builds a universal API 1 module from the exact release tag. It signs and notarizes with the protected release environment, verifies loading on Apple silicon and Intel, then attaches the module without replacing any existing file. A separate registry job announces the digest using GitHub OIDC. A plugin failure does not block the standalone update.
+
+For initial enrollment, verify the original signed v0.1.0 distribution and run **Zen Suite plugin → attach** once on protected main. Before retrying, inspect the latest release and the signing and attachment jobs. An existing module needs only the registry notification.
