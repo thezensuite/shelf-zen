@@ -126,6 +126,50 @@ class DeliveryTests(unittest.TestCase):
                 d.publish(self.previous, self.out)
             run.assert_not_called()
 
+    def test_paired_module_is_bound_but_not_uploaded_with_the_app(self):
+        digests = self.fixture()
+        module = f"{r.APP}-{self.p[r.VERSION]}-plugin-v1-arm64.dylib"
+        (self.out / module).write_bytes(b"module")
+        manifest = {**digests, module: "sha256:" + r.digest(self.out / module)}
+        with patch.object(d, "guard", return_value=self.sha), patch.object(r, "gh") as gh, \
+                patch.object(r, "release_for", return_value=None), patch.object(r, "api") as api, \
+                patch.object(r, "wait_for_draft", side_effect=RuntimeError("stop at draft")):
+            with patch.dict(os.environ, SIGNED_DIGEST=d.manifest_digest(digests)), \
+                    self.assertRaisesRegex(ValueError, "Signed artifact changed"):
+                d.publish(self.previous, self.out)
+            gh.assert_not_called()
+            (self.out / module).write_bytes(b"module")
+            api.side_effect = [{"tag_name": self.previous}, []]
+            with patch.dict(os.environ, SIGNED_DIGEST=d.manifest_digest(manifest)), \
+                    self.assertRaisesRegex(RuntimeError, "stop at draft"):
+                d.publish(self.previous, self.out)
+            self.assertEqual(set(gh.call_args.args[-3:]), {self.out / name for name in digests})
+            self.assertFalse((self.out / module).exists())
+
+    def test_plugin_uses_the_same_sdk_and_verifies_before_attachment(self):
+        workflows = r.ROOT / ".github/workflows"
+        build = (workflows / "build.yml").read_text()
+        plugin = (workflows / "plugin.yml").read_text()
+        self.assertRegex(d.paired.SDK, r"^[0-9a-f]{40}$")
+        for flow in (build, plugin):
+            self.assertIn("ref: " + d.paired.SDK, flow)
+            self.assertIn(r.REPO, flow)
+        self.assertIn("workflows: [macOS]", plugin)
+        self.assertIn("steps.plan.outputs.bundle", plugin)
+        self.assertIn("needs: [plan, sign, verify]", plugin)
+        self.assertIn("needs.resolve.outputs.release != ''", plugin)
+        self.assertIn("runner: [macos-15, macos-15-intel]", plugin)
+        self.assertIn("github.event_name == 'workflow_dispatch' && needs.plan.outputs.sha", plugin)
+        self.assertNotIn("SPARKLE_PRIVATE_KEY", plugin)
+
+    def test_partial_retry_does_not_resubmit_module(self):
+        module = self.out / "ready-plugin.dylib"
+        module.write_bytes(b"fixture")
+        with patch.dict(os.environ, GITHUB_RUN_ATTEMPT="2", GITHUB_SHA=self.sha,
+                        GITHUB_WORKFLOW_REF="build.yml@refs/heads/main"):
+            d.paired.before_sign(self.out, lambda _: {"workflow_runs": [], "total_count": 0})
+        self.assertFalse(module.exists())
+
     def test_pinned_actions_and_job_boundaries(self):
         wf = r.ROOT / ".github/workflows"
         caller = (wf / "build.yml").read_text()
@@ -154,8 +198,10 @@ class DeliveryTests(unittest.TestCase):
 
         def lookup():
             replies = [run, {"jobs": [signing]}, {"artifacts": [item]}]
-            with patch.object(r, "api", side_effect=replies):
-                return d.signed_artifact(self.sha, "42")
+            with patch.object(r, "api", side_effect=replies) as api:
+                result = d.signed_artifact(self.sha, "42")
+                self.assertIn("/attempts/2/jobs?", api.call_args_list[1].args[0])
+                return result
 
         self.assertEqual(lookup(), (3, "a" * 64))
         for obj, change in [(run, dict(event="pull_request")), (run, dict(head_sha="0" * 40)),
