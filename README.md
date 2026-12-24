@@ -39,7 +39,7 @@ No Accessibility grant is required. Automatic presentation checks the drag paste
 
 ## Development
 
-Keep [ZenApp.json](ZenApp.json), `Info.plist` and the task tabs aligned. Follow the [ZenKit conventions](https://github.com/thezensuite/zen-kit/blob/ecd4b0d5fe8db76eda55b4eb88c61ca8e301ee9b/DESIGN.md). After resolving packages run `python3 -B Tests/verify_app.py` from a Git checkout. For intended visual changes, run `ZEN_RECORD_SNAPSHOTS=1 swift test --filter SettingsTests`, review the images and rerun `swift test`.
+Keep [ZenApp.json](ZenApp.json), `Info.plist` and the task tabs aligned. Follow the [ZenKit conventions](https://github.com/thezensuite/zen-kit/blob/4eb95e10f4e1dd7498ae991f3deb5f611bd3ff14/DESIGN.md). After resolving packages run `python3 -B Tests/verify_app.py` from a Git checkout. For intended visual changes, run `ZEN_RECORD_SNAPSHOTS=1 swift test --filter SettingsTests`, review the images and rerun `swift test`.
 
 ## Release on Apple silicon
 
@@ -65,3 +65,7 @@ ShelfZen is licensed under the [GNU General Public License, version 3 only](LICE
 New builds produce one universal DMG for Apple silicon and Intel Macs.
 Earlier downloads with `-arm64.dmg` require Apple silicon. The minimum macOS
 version and existing update feed are unchanged.
+
+### Optional product events
+
+This build does not enable product events. If explicitly configured, ShelfZen reports a verified action directly through ZenKit with a standalone or plug-in label. Standalone launch is a separate event. The shared random ID comes from the signed host's local Keychain group. The legacy Suite notification path is mutually exclusive with direct delivery. See [ZenKit configuration](https://github.com/thezensuite/zen-kit/blob/4eb95e10f4e1dd7498ae991f3deb5f611bd3ff14/PRODUCT_EVENTS.md).
