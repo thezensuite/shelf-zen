@@ -15,7 +15,10 @@ final class DropHost: NSHostingView<PrimaryPanel> {
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { accepts(sender) }
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard accepts(sender) else { return false }
-        return collect(sender.draggingPasteboard)
+        let before = rootView.model.shelf.files.count
+        let accepted = collect(sender.draggingPasteboard)
+        SuiteAction.completed(accepted && rootView.model.shelf.files.count > before)
+        return accepted
     }
 
     func collect(_ board: NSPasteboard) -> Bool {
