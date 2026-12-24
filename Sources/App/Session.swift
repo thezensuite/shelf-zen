@@ -28,6 +28,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     }
 
     func start() {
+        if !context.services.isPreview { SuiteAction.start() }
         panel.delegate = self
         panel.becomesKeyOnlyIfNeeded = true
         model.collapse = { [weak self] in
@@ -70,6 +71,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     }
 
     func stop() async {
+        SuiteAction.stop()
         timer?.invalidate()
         timer = nil
         if let monitor { NSEvent.removeMonitor(monitor) }
